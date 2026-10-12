@@ -1,10 +1,10 @@
 ---
 name: valr-exchange
-description: "Interact with the VALR cryptocurrency exchange API. Handles authentication (HMAC-SHA512 signing), account balance queries, market data retrieval, spot order placement, perpetual futures trading, fee queries, VALR Pay (instant P2P payments), crypto deposits and withdrawals, and more. TRIGGER when: the user mentions VALR, VALR API, or asks to trade, check balances, retrieve market data, query fees or trading costs, manage futures positions, send/receive VALR Pay payments, deposit or withdraw crypto, or check deposit/withdrawal status on VALR. DO NOT TRIGGER for: other exchanges (Binance, Coinbase, Kraken, etc.) or general crypto questions not involving VALR."
+description: "Interact with the VALR cryptocurrency exchange API. Handles authentication (HMAC-SHA512 signing), account balance queries, market data retrieval, spot order placement, perpetual futures trading, Simple Perps (leveraged crypto, stock, commodity, FX, and index exposure), fee queries, VALR Pay (instant P2P payments), crypto deposits and withdrawals, and more. TRIGGER when: the user mentions VALR, VALR API, or asks to trade, check balances, retrieve market data, query fees or trading costs, manage futures or Simple Perps positions, get leveraged exposure to stocks/commodities/FX/indices via VALR, send/receive VALR Pay payments, deposit or withdraw crypto, or check deposit/withdrawal status on VALR. DO NOT TRIGGER for: other exchanges (Binance, Coinbase, Kraken, etc.) or general crypto questions not involving VALR."
 metadata:
   {
     "author": "valr",
-    "version": "0.4",
+    "version": "0.5",
     "openclaw":
       {
         "requires": { "bins": ["curl", "python3"] },
@@ -43,7 +43,9 @@ If running in OpenClaw, read `{baseDir}/references/openclaw.md` for secure setup
 
 Public endpoints (market data, currency pairs, order books) work without
 credentials. Authenticated endpoints (balances, orders, account data) require
-both variables to be set.
+both variables to be set. You never need to check whether they are set — call
+the script; a missing-credentials error comes back in the response. Never
+print or echo credential variables.
 
 ## API Key Scope
 
@@ -66,6 +68,10 @@ python3 {baseDir}/scripts/valr_request.py GET /v1/account/api-keys/current
 When using a subaccount key, refer to the associated account as "your account"
 or "your subaccount" — never "your main account" or "primary account". The
 primary account is a separate account that this key cannot access.
+
+**`isSubAccount: false` is also a hard precondition for Simple Perps** — it
+trades only on the main account. A subaccount key cannot use it at all. See
+`{baseDir}/references/perps.md`.
 
 See `{baseDir}/references/authentication.md` for details.
 
@@ -106,12 +112,36 @@ Run `python3 {baseDir}/scripts/valr_request.py --help` for full usage.
 
 **Always call the script. Never answer from memory or reference file content alone.**
 
+**Perpetual Futures vs Simple Perps — decide before you plan.** VALR has two
+separate leveraged-derivatives products, documented in two separate
+reference files (`futures.md` and `perps.md`) below. When a request mentions
+"perps", "perp", "perpetuals", or "futures" with no other disambiguating
+detail (no `BTCUSDTPERP`-style symbol, no subaccount, no `xyz:` prefix), pick
+**one** product before reading anything else, using this rule: **the word
+"futures" means Perpetual Futures; every other perp-family word
+("perps"/"perp"/"perpetuals") means Simple Perps.** Read only that product's
+reference file, and answer decisively from it — but always state which
+product you routed to and name the other one in a single line (e.g. "This is
+about Simple Perps — VALR also has a separate Perpetual Futures product if
+that's what you meant"), so a mis-route is visible and correctable rather
+than silent. This is not a request for confirmation: answer the routed
+product's question immediately, without waiting for a reply. Do **not**
+treat the presence of two adjacent sections below as an invitation to read
+both files, query both endpoints, and present both products as
+equally-weighted options — that hedge is the wrong behavior even though it
+feels thorough. See
+`{baseDir}/references/perps.md`'s "Which product does the user mean?"
+section for the full precedence rule, including how an explicit pair symbol
+or subaccount overrides the word-based rule.
+
 Reference files describe *how* to call the VALR API — the endpoints, fields, and
 request shapes. They do not contain live data. When a user asks for prices,
 balances, order book depth, supported currencies, pair constraints, available order
 types, or any other data that comes from the API, you must run `valr_request.py`
 to fetch it. Answering from the examples or tables in a reference file produces
-stale, incorrect output.
+stale, incorrect output. Per-pair limits, leverage caps, minimums, and fees
+must come from an API response in the current conversation — example values
+in reference files are illustrative and may be out of date.
 
 The correct pattern for every request involving VALR data or VALR-specific
 behaviour — whether fetching live data or explaining how a VALR feature works:
@@ -155,6 +185,7 @@ behaviour — whether fetching live data or explaining how a VALR feature works:
 - Historical price lookup at a specific date/time
 - Mark price history for futures/perpetual pairs
 - Currency conversion using live VALR rates
+- Recent trades on a pair (exchange-wide trade activity, not your fills)
 
 ### History — `{baseDir}/references/history.md`
 
@@ -172,6 +203,19 @@ behaviour — whether fetching live data or explaining how a VALR feature works:
 - Cancel orders (single, per-pair, or all)
 - Modify an open order (change price or quantity)
 - Batch operations (place, cancel, modify in a single request)
+
+### Conditional Orders — `{baseDir}/references/conditionals.md`
+
+- Place take-profit, stop-loss, or OCO (one-cancels-other) conditional orders
+- Attach TP/SL to a limit or market order at placement time (OT_OCO)
+- List, check status, modify, or cancel conditional orders
+- Conditional order history
+- Works on both spot and futures pairs
+
+> **Disambiguation:** For standalone stop-limit orders on the regular order book,
+> use **Trading → `trading.md`** (`POST /v2/orders/stop/limit`). For any task
+> involving conditional TP/SL, OCO pairing, or managing exposure on an existing
+> futures position, use this section — even if the task also involves futures.
 
 ### Fees — `{baseDir}/references/fees.md`
 
@@ -198,6 +242,32 @@ behaviour — whether fetching live data or explaining how a VALR feature works:
 > **Account → `account.md`** (`GET /v1/account/balances`), not this section.
 > This section covers futures *positions*, *leverage*, and *funding* — not spot
 > currency balances.
+>
+> **Do not confuse with Simple Perps** (`perps.md`). This section applies
+> only when the user says "futures", gives a `BTCUSDTPERP`-style symbol, or
+> refers to a futures-enabled subaccount. See "Perpetual Futures vs Simple
+> Perps" under How to Use.
+
+### Simple Perps — `{baseDir}/references/perps.md`
+
+- Available Simple Perps pairs, leverage limits, minimums, and fees — crypto,
+  stocks, commodities, FX, and indices (`xyz:` prefix)
+- Mark prices, market summary, order book
+- Open a position, increase an existing one, attach take-profit/stop-loss
+- Modify or cancel a resting take-profit/stop-loss
+- Open positions, unrealised PnL
+- Reduce or close a position, increase position margin
+- Resting orders (including armed take-profit / stop-loss)
+- Closed position history, order history, fill history
+- Funding payments received/paid
+- Accepting the terms required before trading (never do this without
+  explicit user instruction — see the file for the full policy)
+
+> **Disambiguation:** Simple Perps symbols (e.g. `BTCUSDC`) collide with
+> spot. A bare symbol + amount is a **spot** order (`trading.md`); mention
+> Simple Perps only after a spot order succeeds. Product-word routing is
+> under "Perpetual Futures vs Simple Perps" in How to Use. Simple Perps is
+> **main account only**.
 
 ### Margin — `{baseDir}/references/margin.md`
 
@@ -247,12 +317,26 @@ behaviour — whether fetching live data or explaining how a VALR feature works:
   no `--subaccount-id` is needed — verify futures is enabled via
   `GET /v1/margin/account/status` (see `{baseDir}/references/margin.md`). PERP pair names
   follow the `{BASE}USDTPERP` convention (e.g. `BTCUSDTPERP`, `ETHUSDTPERP`).
+  **Simple Perps (`{baseDir}/references/perps.md`) is the opposite** — main
+  account only, never a subaccount.
+- **Simple Perps is main-account only** — never pass `--subaccount-id` to any
+  `/v1/perps/*` endpoint; it silently returns `[]`. If
+  `GET /v1/account/api-keys/current` shows `isSubAccount: true`, say plainly
+  that Simple Perps needs a main-account key.
+- **Simple Perps symbols collide with spot** — default a bare symbol +
+  amount to a spot order, and mention Simple Perps only once the spot order
+  succeeds. Route to Simple Perps only on leverage, position, or explicit
+  "perps" language. See `{baseDir}/references/perps.md`.
 - **Do not assume your key is a main account key** — API keys can be issued at
   subaccount level. A subaccount key operates only on its own subaccount and
   cannot list, create, or access other subaccounts. If a task requires
   subaccount management or cross-account operations, check
   `GET /v1/account/api-keys/current` first. If `isSubAccount` is `true`, inform
   the user that the operation requires a main account key.
+- **An empty array is a valid result.** If the endpoint documents a default
+  time window, widen it with `startTime` first, then report what you find.
+  Do not retry with raw `curl` or call hosts of your own; every request goes
+  through `valr_request.py`.
 - **All requests must use `Content-Type: application/json`** — the script sets
   this automatically. Raw HTTP clients that omit this header will receive 403.
 - **202 Accepted means async** — order placement endpoints often return 202,

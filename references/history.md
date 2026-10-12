@@ -19,6 +19,18 @@
 > **Order history summary** (aggregated totals for a single known order ID) is
 > already documented in `{baseDir}/references/trading.md` under "Check Order Status".
 
+> **Simple Perps and Perpetual Futures have their own history endpoints,
+> separate from this file.** Perps fills, order status transitions, and
+> position history are not covered by `/v1/account/tradehistory` or
+> `/v1/orders/history` — use `/v1/perps/trade-history`,
+> `/v1/perps/orders/history`, and `/v1/perps/positions/history` instead (see
+> `{baseDir}/references/perps.md`). Futures has an equivalent separate set
+> under `/v1/positions/*` (see `{baseDir}/references/futures.md`).
+> `GET /v1/account/transactionhistory` above is the exception — it does
+> include Simple Perps margin movements (`SIMPLE_FUTURES_MARGIN_TRANSFER`,
+> and the underlying `SIMPLE_SELL` conversion when margin is funded from a
+> non-USDC currency) alongside every other account-level transaction.
+
 ---
 
 ## Pagination
@@ -33,6 +45,8 @@ more may exist — offer to page. Use `beforeId` (cursor, preferred) or
 ---
 
 ## Account Trade History (Fills)
+
+> **Disambiguation:** This section covers *your* executed trades (fills against your orders). For exchange-wide trade activity on a pair (all participants, no auth required), see the Recent Trades section in `{baseDir}/references/market-data.md`.
 
 - Each record represents a trade that executed against your order.
 - `price` and `total` are in the pair's **quote currency** (e.g. USDT for `BTCUSDT`, BTC for `ETHBTC`). For cross-currency aggregation, see `{baseDir}/references/market-data.md`.
@@ -307,6 +321,7 @@ Key fields (per snapshot):
 | `FUND` | Fund |
 | `SPOT_BORROW_INTEREST_CHARGE` | Spot borrow interest charge |
 | `SPOT_LEND_INTEREST_PAYMENT` | Spot lend interest payment |
+| `SIMPLE_FUTURES_MARGIN_TRANSFER` | Simple Perps margin transfer |
 
 **Example:**
 

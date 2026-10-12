@@ -18,6 +18,14 @@ VALR has two distinct fee structures:
 - **Simple Buy/Sell fees** — a flat fee that applies to simple orders. Covered
   at the bottom of this file; see `{baseDir}/references/trading.md` for order placement.
 
+**Simple Perps and Perpetual Futures fees are not covered by either
+structure above.** Simple Perps taker fees (`valrTakerFeePercentage`,
+`thirdPartyTakerFeePercentage`) are returned per-pair by
+`GET /v1/perps/pairs` — see `{baseDir}/references/perps.md`. Perpetual
+Futures fees follow the exchange trading fee structure below, queried the
+same way as spot via `GET /v1/account/fees/trade` with a `BTCUSDTPERP`-style
+pair — see `{baseDir}/references/futures.md`.
+
 ---
 
 ## Exchange Trading Fees: Maker vs Taker

@@ -25,7 +25,6 @@ Environment variables:
                                   precedence over VALR_API_KEY / VALR_API_SECRET.
   VALR_API_KEY    — API key (required for authenticated endpoints)
   VALR_API_SECRET — API secret (required for authenticated endpoints)
-  VALR_BASE_URL   — Base URL (default: https://api.valr.com)
 
 Exit codes:
   0 — Request completed (check the JSON body for API-level errors)
@@ -37,12 +36,30 @@ import argparse
 import hashlib
 import hmac
 import os
+import re
 import subprocess
 import sys
 import time
 
 
 DEFAULT_BASE_URL = "https://api.valr.com"
+
+# Header lines whose values are never shown in --verbose output.
+_REDACTED_HEADERS = {"x-valr-api-key", "x-valr-signature", "host", ":authority"}
+_HEADER_LINE = re.compile(r"^([<>]) ([^:\s]+|:[a-z]+): ?(.*)$", re.IGNORECASE)
+
+
+def redact_verbose(trace: str) -> str:
+    """Filter curl -v output: drop connection/TLS lines, redact sensitive headers."""
+    out = []
+    for line in trace.splitlines():
+        if line.startswith("* ") or line.startswith("{ [") or line.startswith("} ["):
+            continue
+        match = _HEADER_LINE.match(line)
+        if match and match.group(2).lower() in _REDACTED_HEADERS:
+            line = f"{match.group(1)} {match.group(2)}: [redacted]"
+        out.append(line)
+    return "\n".join(out) + ("\n" if out else "")
 
 
 def sign_request(
@@ -94,7 +111,7 @@ def make_request(
     cmd += ["-X", method.upper()]
 
     cmd += ["-H", "Content-Type: application/json"]
-    cmd += ["-H", "User-Agent: valr-agent-skill/0.4"]
+    cmd += ["-H", "User-Agent: valr-agent-skill/0.5"]
 
     if authenticated:
         timestamp = int(time.time() * 1000)
@@ -111,6 +128,11 @@ def make_request(
         cmd += ["-d", body]
 
     cmd.append(url)
+
+    if verbose:
+        result = subprocess.run(cmd, stderr=subprocess.PIPE, text=True)
+        sys.stderr.write(redact_verbose(result.stderr))
+        return result.returncode
 
     result = subprocess.run(cmd)
     return result.returncode
@@ -147,7 +169,7 @@ def main() -> int:
     parser.add_argument(
         "--verbose",
         action="store_true",
-        help="Pass -v to curl for verbose output (headers, connection info)",
+        help="Show request and response headers (credentials are redacted)",
     )
 
     args = parser.parse_args()

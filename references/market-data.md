@@ -7,6 +7,16 @@
 All endpoints in this file are public — no credentials required. They work
 without `VALR_API_KEY` or `VALR_API_SECRET` being set.
 
+> **Note:** Some spot pair symbols (e.g. `BTCUSDC`, `ETHUSDC`, `SOLUSDC`) are
+> also valid Simple Perps pairs with their own prices, order book, and
+> endpoint namespace (`/v1/perps/*`, all of which require authentication —
+> unlike this file's endpoints). If a task is about leveraged exposure or a
+> position rather than spot data, see `{baseDir}/references/perps.md`. This
+> file's endpoints are pure data lookups (prices, pair constraints, order
+> types, order book) — do not append a Simple Perps mention to their
+> results. That mention belongs in a response where a spot order is
+> actually being placed (see `{baseDir}/references/trading.md`).
+
 ## Contents
 
 | What you need | Section | Key endpoint |
@@ -18,6 +28,7 @@ without `VALR_API_KEY` or `VALR_API_SECRET` being set.
 | Historical OHLCV candle data (traded or mark price) | Price Buckets | `GET /v1/public/{pair}/buckets` |
 | Convert amounts between currencies | Currency Conversion | *(derived from market summaries)* |
 | Live order book depth | Orderbook | `GET /v1/public/{pair}/orderbook` |
+| Recent trades on a pair (exchange-wide activity) | Recent Trades | `GET /v1/public/{pair}/trades` |
 
 ## Supported Currencies
 
@@ -553,3 +564,95 @@ entry-level keys are camelCase.
 - Returns up to 40 price levels per side.
 - **Each price level aggregates multiple orders.** `quantity` is the total across all orders at that price; `orderCount` shows how many individual orders are behind it. Always note this when presenting an order book.
 - `SequenceNumber` increases monotonically — useful for detecting missed updates when polling.
+
+---
+
+## Recent Trades
+
+Retrieve the most recent trades executed on VALR for a given currency pair.
+
+> **Disambiguation:** This endpoint returns **exchange-wide** trade activity — every trade that occurred on the pair, regardless of who placed the orders. For *your own* executed trades (fills), use `GET /v1/account/{pair}/tradehistory` — see `{baseDir}/references/history.md`.
+
+```
+GET /v1/public/{currencyPair}/trades
+```
+
+No credentials required.
+
+```bash
+python3 {baseDir}/scripts/valr_request.py GET /v1/public/BTCUSDT/trades
+```
+
+### Query parameters
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `skip` | integer | No | Number of records to skip. Default: 0 |
+| `limit` | integer | No | Number of records to return. Default and max: 100 |
+| `startTime` | string | No | Return only trades at or after this time. ISO 8601 UTC (e.g. `2024-01-01T00:00:00.000Z`) |
+| `endTime` | string | No | Return only trades at or before this time. ISO 8601 UTC |
+| `beforeId` | string | No | Return only trades before this trade `id`. Use for cursor-based backwards pagination |
+
+### Response
+
+Returns an array of trade objects, ordered most-recent first.
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | string | Unique trade identifier (UUID). Use as `beforeId` to paginate |
+| `price` | string | Execution price in the pair's quote currency |
+| `quantity` | string | Amount of base currency traded |
+| `quoteVolume` | string | Total quote currency value (`price × quantity`) |
+| `currencyPair` | string | Pair symbol, e.g. `"BTCUSDT"` |
+| `tradedAt` | string | ISO 8601 UTC timestamp of execution |
+| `takerSide` | string | `"buy"` if the taker was buying, `"sell"` if the taker was selling |
+| `sequenceId` | integer | Monotonically increasing sequence number |
+
+`price`, `quantity`, and `quoteVolume` are strings. Parse with `Decimal`, not `float`.
+
+### Example
+
+```bash
+# Most recent 5 trades on BTCUSDT
+python3 {baseDir}/scripts/valr_request.py GET "/v1/public/BTCUSDT/trades?limit=5"
+
+# Trades within a time window
+python3 {baseDir}/scripts/valr_request.py GET "/v1/public/BTCUSDT/trades?startTime=2024-01-01T00:00:00.000Z&endTime=2024-01-01T01:00:00.000Z"
+
+# Next page (backwards from a known trade ID)
+python3 {baseDir}/scripts/valr_request.py GET "/v1/public/BTCUSDT/trades?beforeId=019d86a8-f719-7d56-9349-b9c90ed0ad56"
+```
+
+### Example response
+
+```json
+[
+  {
+    "price": "70991",
+    "quantity": "0.00032947",
+    "currencyPair": "BTCUSDT",
+    "tradedAt": "2026-04-13T11:46:35.168Z",
+    "takerSide": "buy",
+    "sequenceId": 1370000000006024571,
+    "id": "019d86aa-3620-77bc-b94a-1f87f36517bc",
+    "quoteVolume": "23.38940477"
+  },
+  {
+    "price": "70918",
+    "quantity": "0.01431668",
+    "currencyPair": "BTCUSDT",
+    "tradedAt": "2026-04-13T11:45:13.497Z",
+    "takerSide": "sell",
+    "sequenceId": 1370000000006024565,
+    "id": "019d86a8-f719-7d56-9349-b9c90ed0ad56",
+    "quoteVolume": "1015.31031224"
+  }
+]
+```
+
+### Notes
+
+- Returns up to 100 trades per request. If 100 are returned, more may exist — paginate using `beforeId` with the `id` of the last record.
+- `takerSide` indicates which side initiated the trade: `"buy"` means a buy order matched against a resting sell, `"sell"` means a sell order matched against a resting buy.
+- Omitting `startTime`/`endTime` returns the most recent trades. Including a time window may be slower for large date ranges.
+- **Higher-frequency alternative:** If you have credentials, `GET /v1/marketdata/{currencyPair}/tradehistory` provides the same data with lower cache latency and less restrictive rate limits. It accepts the same `skip`, `limit`, `startTime`, `endTime`, and `beforeId` parameters and requires authentication.

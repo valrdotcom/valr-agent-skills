@@ -7,6 +7,12 @@ VALR perpetual futures are cryptocurrency derivatives that track the underlying
 asset with no expiry. They involve **positions** (long/short), **leverage**,
 hourly **funding payments**, and the risk of **liquidation**.
 
+> **Do not confuse with Simple Perps** (`{baseDir}/references/perps.md`), a
+> separate product: `BTCUSDC`-style pairs, main account only. This file
+> applies only when the user says "futures", gives a `BTCUSDTPERP`-style
+> symbol, or refers to a futures-enabled subaccount. Bare "perps"/"perpetuals"
+> mean Simple Perps.
+
 Read the relevant section for the task at hand.
 
 ## Contents
@@ -151,7 +157,8 @@ Response is an array of objects:
 | `fundingTime` | string | ISO 8601 UTC timestamp of the settlement |
 
 Maximum `limit` is 100. Requesting more returns a `400` validation error.
-Use `skip` to page through results beyond the first 100.
+Use `skip` to page through results beyond the first 100. An empty array
+(`[]`) means there are no records for the query — report that as the result.
 
 ## Leverage Configuration
 

@@ -137,6 +137,17 @@ borrow. It reduces `available` on the collateral currency but remains part of
 - When `borrowReserved` is non-zero, explain it is collateral securing a borrow
   in another currency.
 
+### Simple Perps Margin
+
+Simple Perps margin is not reflected as a `reserved` hold on the main
+account's USDC balance. Opening or increasing a position debits the
+committed amount directly from USDC `available`/`total` (transaction type
+`SIMPLE_FUTURES_MARGIN_TRANSFER` in `GET /v1/account/transactionhistory`);
+any unused portion (`amountToReturn` on the order response) is credited back
+via a separate, slightly delayed transfer of the same type. Closing or
+reducing a position credits the withdrawn margin back the same way. See
+`{baseDir}/references/perps.md` for position and order endpoints.
+
 ### Notes
 
 - A `202 Accepted` status is not used for this endpoint — the response is always
