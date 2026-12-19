@@ -37,6 +37,7 @@ BTC, and ETH.
 | Send a payment | Send a Payment | `POST /v1/pay` |
 | List past payments | Payment History | `GET /v1/pay/history` |
 | Look up a specific payment | Look Up a Payment | `GET /v1/pay/transactionid/{id}` |
+| Reverse a received payment | Reverse a Payment | `PUT /v1/pay/transactionid/{transactionId}/reverse` |
 
 > **Important:** VALR Pay is not available on margin- or futures-enabled
 > subaccounts — see Margin / Futures Account Restriction below.
@@ -264,3 +265,19 @@ always includes `status` and is the most reliable way to confirm completion.
 
 **Both endpoints return error `-15407`** (`"Cannot find payment"`) if the
 identifier or transactionId does not match any payment on the account.
+
+## Reverse a Payment
+
+Only the recipient of the original payment can reverse it. VALR sends an
+anonymous payment back to the original sender, in the original currency.
+Look up the original transaction and verify direction, amount and currency
+before reversing it. Use its `transactionId`, not its `identifier`.
+
+- Full reversal: `PUT /v1/pay/transactionid/{transactionId}/reverse`, no body.
+- Partial reversal: `PUT /v1/pay/transactionid/{transactionId}/partial-reverse`
+  with `{"amountToReverse":"1.00"}`. The amount must be positive and have no
+  more than eight decimal places.
+
+On `202 Accepted`, check the returned reversal `transactionId` with the
+status endpoint. If the response is lost, inspect payment history before
+retrying to avoid sending a duplicate reversal.

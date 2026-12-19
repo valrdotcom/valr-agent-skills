@@ -10,7 +10,7 @@ The actual HTTP call is made via curl. Curl's stdout and stderr are passed
 through directly to the caller.
 
 Usage:
-  python3 scripts/valr_request.py METHOD PATH [--body JSON] [--subaccount-id ID]
+  python3 scripts/valr_request.py METHOD PATH [--body JSON | --body-stdin] [--subaccount-id ID]
 
 Examples:
   python3 scripts/valr_request.py GET /v1/account/balances
@@ -83,6 +83,15 @@ def sign_request(
     ).hexdigest()
 
 
+def get_credentials():
+    """Read VALR credentials, giving the combined setting precedence."""
+    combined = os.environ.get("VALR_API_KEY_SECRET_COMBINED", "")
+    if combined:
+        api_key, _, api_secret = combined.partition(":")
+        return api_key, api_secret
+    return os.environ.get("VALR_API_KEY", ""), os.environ.get("VALR_API_SECRET", "")
+
+
 def make_request(
     method: str,
     path: str,
@@ -97,12 +106,7 @@ def make_request(
     base_url = os.environ.get("VALR_BASE_URL", DEFAULT_BASE_URL).rstrip("/")
     url = base_url + path
 
-    combined = os.environ.get("VALR_API_KEY_SECRET_COMBINED", "")
-    if combined:
-        api_key, _, api_secret = combined.partition(":")
-    else:
-        api_key = os.environ.get("VALR_API_KEY", "")
-        api_secret = os.environ.get("VALR_API_SECRET", "")
+    api_key, api_secret = get_credentials()
     authenticated = bool(api_key and api_secret)
 
     cmd = ["curl", "-s", "-S"]
@@ -125,16 +129,17 @@ def make_request(
             cmd += ["-H", f"X-VALR-SUB-ACCOUNT-ID: {subaccount_id}"]
 
     if body:
-        cmd += ["-d", body]
+        cmd += ["--data-binary", "@-"]
 
     cmd.append(url)
+    request_input = body.encode("utf-8") if body else None
 
     if verbose:
-        result = subprocess.run(cmd, stderr=subprocess.PIPE, text=True)
-        sys.stderr.write(redact_verbose(result.stderr))
+        result = subprocess.run(cmd, input=request_input, stderr=subprocess.PIPE)
+        sys.stderr.write(redact_verbose(result.stderr.decode("utf-8", errors="replace")))
         return result.returncode
 
-    result = subprocess.run(cmd)
+    result = subprocess.run(cmd, input=request_input)
     return result.returncode
 
 
@@ -154,11 +159,17 @@ def main() -> int:
         metavar="PATH",
         help="API path including query string, e.g. /v1/account/balances",
     )
-    parser.add_argument(
+    body_options = parser.add_mutually_exclusive_group()
+    body_options.add_argument(
         "--body",
         default="",
         metavar="JSON",
-        help="JSON request body (for POST/PUT/PATCH requests)",
+        help="JSON request body",
+    )
+    body_options.add_argument(
+        "--body-stdin",
+        action="store_true",
+        help="Read a UTF-8 JSON body from standard input instead of the command line",
     )
     parser.add_argument(
         "--subaccount-id",
@@ -198,9 +209,16 @@ def main() -> int:
         )
         return 1
 
-    return make_request(
-        args.method, args.path, args.body, args.subaccount_id, args.verbose
-    )
+    body = args.body
+    if args.body_stdin:
+        try:
+            body = sys.stdin.buffer.read().decode("utf-8")
+        except UnicodeDecodeError:
+            parser.error("--body-stdin requires UTF-8 text")
+        if not body.strip():
+            parser.error("--body-stdin requires a non-empty JSON body")
+
+    return make_request(method, args.path, body, args.subaccount_id, args.verbose)
 
 
 if __name__ == "__main__":

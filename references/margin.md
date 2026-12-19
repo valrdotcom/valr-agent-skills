@@ -15,6 +15,8 @@ position is a margin position.
 | Check whether margin/futures is enabled | Account Enablement | `GET /v1/margin/account/status` |
 | Live margin health, collateral, and PnL | Live Margin Metrics | `GET /v2/margin/status` |
 | View or change leverage for a pair | Leverage Management | *(see `{baseDir}/references/futures.md`)* |
+| List, opt out of, or restore collateral currencies | Collateral Preferences | `GET /v1/margin/collateral/opted-out` |
+| View borrowing interest debits | Borrowing | `GET /v1/borrows/{currencySymbol}/history` |
 
 ## Key Concepts
 
@@ -123,6 +125,10 @@ complete workflow including how to find or create a suitable subaccount first.
 current margin fraction, available margin, leverage in use, unrealised PnL,
 and default margin fractions for the account.
 
+The documented v1 variant, `GET /v1/margin/status`, reports the legacy
+schema, including `collateralisedMarginFraction` and
+`collateralisedBalancesInReference`. Prefer v2 for new lookups.
+
 ```bash
 python3 {baseDir}/scripts/valr_request.py GET /v2/margin/status \
   --subaccount-id YOUR_SUBACCOUNT_ID
@@ -185,3 +191,27 @@ endpoints are:
 
 - `GET /v1/margin/leverage/{currencyPair}` — current leverage and margin fractions
 - `PUT /v1/margin/leverage/{currencyPair}` — change the leverage tier
+
+## Collateral Preferences
+
+| Task | Request |
+|---|---|
+| See currencies excluded for the account | `GET /v1/margin/collateral/opted-out` |
+| See currencies that cannot be excluded | `GET /v1/margin/collateral/non-opt-out` |
+| Exclude or restore a currency | `PUT /v1/margin/collateral/{currency}` |
+
+Use the intended margin subaccount. The write requires **Trade** permission
+and a mandatory boolean `optedOut`: `{"optedOut":true}` excludes the currency,
+and `{"optedOut":false}` restores it. An excluded currency contributes no
+collateral and can't be borrowed for margin orders. Opting out requires
+margin or futures to be enabled, no liquidation in progress, an eligible
+currency, no outstanding borrows, no open positions, and no open orders.
+Check margin state first; a `202` means the change was queued. Verify the
+result using the opted-out list.
+
+## Borrowing
+
+`GET /v1/borrows/{currencySymbol}/history` returns interest debits for the
+authenticated account, with `interestAmount`, borrowed `quantity`, and
+the auction's `createdAt`. For interest earned as a lender, use
+[Earn](earn.md#lending-variable-earn) instead.

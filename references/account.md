@@ -1,12 +1,22 @@
 # Account
 
-> **Always call the API.** Do not answer from the examples in this file —
-> call the endpoint via `{baseDir}/scripts/valr_request.py` every time.
+This file covers balances, API key scope, and account-wide xStock terms.
+Fetch live balances and permissions using `{baseDir}/scripts/valr_request.py`.
 
-This file covers:
+## xStock Terms
 
-- **Account balances** — `GET /v1/account/balances` — retrieve holdings for all currencies, including margin-affected and negative balances
-- **API key info** — `GET /v1/account/api-keys/current` — check permissions and scope of the current key
+`PUT /v1/account/xstock-terms` accepts the terms required for xStock trading.
+Use the primary account key without `--subaccount-id`. Acceptance applies to
+the primary account and all its subaccounts. The request has no body; success
+returns an empty `200` response.
+
+Only submit this request when expressly instructed to accept the
+[xStock terms](https://support.valr.com/hc/en-us/articles/21462249717276-VALR-Tokenised-Stocks-Terms-of-Service)
+after the user has had a chance to review them and the
+[risk disclosures](https://support.valr.com/hc/en-us/articles/9451988673308-Risk-Disclosures).
+Otherwise, explain that acceptance is also available through the VALR website.
+For trading after acceptance, use [Trading](trading.md) and check the pair's
+live order types.
 
 ## Get Account Balances
 

@@ -4,8 +4,7 @@
 > examples or tables in this file — call the API via `{baseDir}/scripts/valr_request.py` every
 > time. The examples here illustrate response shape only.
 
-All endpoints in this file are public — no credentials required. They work
-without `VALR_API_KEY` or `VALR_API_SECRET` being set.
+Endpoints in this file are public unless marked authenticated.
 
 > **Note:** Some spot pair symbols (e.g. `BTCUSDC`, `ETHUSDC`, `SOLUSDC`) are
 > also valid Simple Perps pairs with their own prices, order book, and
@@ -29,6 +28,20 @@ without `VALR_API_KEY` or `VALR_API_SECRET` being set.
 | Convert amounts between currencies | Currency Conversion | *(derived from market summaries)* |
 | Live order book depth | Orderbook | `GET /v1/public/{pair}/orderbook` |
 | Recent trades on a pair (exchange-wide activity) | Recent Trades | `GET /v1/public/{pair}/trades` |
+| Exchange health, server clock, and slippage limits | API Status and Slippage | `GET /v1/public/status`, `GET /v1/public/time`, `GET /v2/healthz`, `GET /v1/public/slippage` |
+
+## API Status and Slippage
+
+- `GET /v1/public/status` reports `online` or `read-only`. Read-only mode
+  rejects writes with `503`. For Simple Perps, use `GET /v1/perps/status` instead.
+- `GET /v1/public/time` returns the server clock in Unix seconds. Request
+  signing still uses milliseconds.
+- `GET /v2/healthz` checks v2 API availability; look for HTTP `200` (pass
+  `--verbose` to see the status if needed). The health check alone does not
+  indicate whether writes are accepted.
+- `GET /v1/public/slippage` lists configured `limitSlippagePercent` and
+  `marketSlippagePercent` by `currencyPair` for spot and futures. These are
+  venue settings, not a price-impact estimate for a particular order.
 
 ## Supported Currencies
 
@@ -490,6 +503,11 @@ Prefer fetching a rate from VALR over assuming one. If an assumed rate is used, 
 
 ## Orderbook
 
+For authenticated access with less restrictive request limits, use
+`GET /v1/marketdata/{currencyPair}/orderbook` (aggregated) or
+`GET /v1/marketdata/{currencyPair}/orderbook/full` (individual orders).
+Choose the public endpoint for ordinary unauthenticated snapshots.
+
 Retrieve the current order book for a currency pair.
 
 ```
@@ -505,6 +523,9 @@ No credentials required.
 ```bash
 python3 {baseDir}/scripts/valr_request.py GET /v1/public/BTCUSDC/orderbook
 ```
+
+Use `GET /v1/public/{currencyPair}/orderbook/full` for all individual orders
+instead of grouped price levels.
 
 ### Response
 

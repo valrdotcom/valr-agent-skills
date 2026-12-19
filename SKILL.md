@@ -1,6 +1,6 @@
 ---
 name: valr-exchange
-description: "Interact with the VALR cryptocurrency exchange API. Handles authentication (HMAC-SHA512 signing), account balance queries, market data retrieval, spot order placement, perpetual futures trading, Simple Perps (leveraged crypto, stock, commodity, FX, and index exposure), fee queries, VALR Pay (instant P2P payments), crypto deposits and withdrawals, and more. TRIGGER when: the user mentions VALR, VALR API, or asks to trade, check balances, retrieve market data, query fees or trading costs, manage futures or Simple Perps positions, get leveraged exposure to stocks/commodities/FX/indices via VALR, send/receive VALR Pay payments, deposit or withdraw crypto, or check deposit/withdrawal status on VALR. DO NOT TRIGGER for: other exchanges (Binance, Coinbase, Kraken, etc.) or general crypto questions not involving VALR."
+description: "Use the VALR exchange REST and WebSocket APIs for market data, balances, spot and TWAP orders, Perpetual Futures, Simple Perps, spot and Perps Brokerage, fees, margin and borrowing, Earn (staking and lending), Bundles, subaccounts, VALR Pay, crypto and fiat wallets, and webhooks. Use when the user asks about VALR or wants to use these features on VALR, including leveraged exposure to stocks, commodities, FX or indices. Do not use for other exchanges or general crypto questions unrelated to VALR."
 metadata:
   {
     "author": "valr",
@@ -11,14 +11,14 @@ metadata:
         "primaryEnv": "VALR_API_KEY_SECRET_COMBINED"
       }
   }
-compatibility: "Requires Python 3.8+. Requires network access to api.valr.com."
-allowed-tools: Bash(python3 scripts/valr_request.py*)
+compatibility: "Requires Python 3.8+, curl for REST, and network access to api.valr.com. WebSocket use also requires the optional websocket-client package."
+allowed-tools: Bash(python3 scripts/valr_request.py*) Bash(python3 scripts/valr_ws.py*)
 ---
 
 # VALR Exchange
 
 VALR is a cryptocurrency exchange. This skill enables agents to interact with
-the VALR REST API at `https://api.valr.com`.
+the VALR REST and WebSocket APIs at `api.valr.com`.
 
 `{baseDir}` refers to this skill's root directory. Use it to locate scripts
 and reference files (e.g. `{baseDir}/scripts/valr_request.py`).
@@ -69,9 +69,9 @@ When using a subaccount key, refer to the associated account as "your account"
 or "your subaccount" — never "your main account" or "primary account". The
 primary account is a separate account that this key cannot access.
 
-**`isSubAccount: false` is also a hard precondition for Simple Perps** — it
-trades only on the main account. A subaccount key cannot use it at all. See
-`{baseDir}/references/perps.md`.
+**Direct Simple Perps requires `isSubAccount: false`** and no impersonation.
+For brokered orders on behalf of registered customer subaccounts, see
+`{baseDir}/references/brokerage.md`.
 
 See `{baseDir}/references/authentication.md` for details.
 
@@ -84,10 +84,11 @@ requests automatically when credentials are set; falls back to unsigned
 requests otherwise.
 
 ```
-python3 {baseDir}/scripts/valr_request.py METHOD PATH [--body JSON] [--subaccount-id ID]
+python3 {baseDir}/scripts/valr_request.py METHOD PATH [--body JSON | --body-stdin] [--subaccount-id ID]
 ```
 
-**Output**: JSON response to stdout. Diagnostic messages to stderr.
+**Output**: Response body (usually JSON) to stdout, diagnostics to stderr.
+Use `--body-stdin` for JSON that should not appear in command arguments.
 
 **Examples:**
 
@@ -108,9 +109,21 @@ python3 {baseDir}/scripts/valr_request.py GET /v1/account/balances --subaccount-
 
 Run `python3 {baseDir}/scripts/valr_request.py --help` for full usage.
 
+### `{baseDir}/scripts/valr_ws.py`
+
+Use for streaming market and account updates or explicitly requested
+WebSocket order operations. It requires the optional `websocket-client`
+package and uses the same credential variables. See
+`{baseDir}/references/websocket.md` for connection and message formats.
+
 ## How to Use This Skill
 
-**Always call the script. Never answer from memory or reference file content alone.**
+**Fetch live data with `valr_request.py` or `valr_ws.py` before reporting it.**
+For conceptual questions, read the relevant reference.
+
+**Explicit partner brokerage requests** (customer subaccount registration,
+broker fees, brokered orders or instruction history) go to `brokerage.md`
+before applying the direct Perps or Futures routing below.
 
 **Perpetual Futures vs Simple Perps — decide before you plan.** VALR has two
 separate leveraged-derivatives products, documented in two separate
@@ -149,7 +162,8 @@ behaviour — whether fetching live data or explaining how a VALR feature works:
    for conceptual or interpretation questions — reference files contain
    VALR-specific field semantics, presentation rules, and constraints that
    general knowledge cannot reliably supply.
-2. For data queries: run `valr_request.py` with the correct `METHOD` and `PATH`.
+2. For live data: use `valr_request.py` with the correct `METHOD` and `PATH`,
+   or `valr_ws.py` for streaming requests.
 3. Parse the JSON response and present the live data per the reference file's
    presentation rules.
 
@@ -159,6 +173,7 @@ behaviour — whether fetching live data or explaining how a VALR feature works:
 
 - Request signing, HMAC-SHA512 auth flow
 - API key security best practices
+- Partner one-time token exchange
 
 ### OpenClaw Setup — `{baseDir}/references/openclaw.md`
 
@@ -170,6 +185,7 @@ behaviour — whether fetching live data or explaining how a VALR feature works:
 - Account balances (holdings, available vs reserved) — covers any account or subaccount, including margin- and futures-enabled subaccounts
 - Margin-affected and negative balances (`borrowReserved`, full `total` formula, negative `total` as debt)
 - API key permissions, scope, subaccount association
+- xStock terms acceptance
 
 ### Currencies — `{baseDir}/references/currencies.md`
 
@@ -186,6 +202,7 @@ behaviour — whether fetching live data or explaining how a VALR feature works:
 - Mark price history for futures/perpetual pairs
 - Currency conversion using live VALR rates
 - Recent trades on a pair (exchange-wide trade activity, not your fills)
+- Exchange status, server time, configured slippage, authenticated order books
 
 ### History — `{baseDir}/references/history.md`
 
@@ -203,6 +220,12 @@ behaviour — whether fetching live data or explaining how a VALR feature works:
 - Cancel orders (single, per-pair, or all)
 - Modify an open order (change price or quantity)
 - Batch operations (place, cancel, modify in a single request)
+- Post-only limit repricing
+
+### TWAP Orders — `{baseDir}/references/twap.md`
+
+- Place, track, and cancel time-sliced spot or Perpetual Futures orders
+- Inspect individual sub-orders and fills
 
 ### Conditional Orders — `{baseDir}/references/conditionals.md`
 
@@ -269,12 +292,19 @@ behaviour — whether fetching live data or explaining how a VALR feature works:
 > under "Perpetual Futures vs Simple Perps" in How to Use. Simple Perps is
 > **main account only**.
 
+### Brokerage — `{baseDir}/references/brokerage.md`
+
+- Spot brokerage quotes, placements, and instruction history
+- Perps Brokerage: register customer subaccounts, trade on their behalf, and
+  reconcile instructions and brokerage fees
+
 ### Margin — `{baseDir}/references/margin.md`
 
 - Futures/margin account enablement status
 - Futures-not-enabled error troubleshooting
 - Available margin, collateral, margin fraction
 - Live margin health and unrealised PnL
+- Collateral opt-out preferences and borrowing interest history
 
 ### Subaccounts — `{baseDir}/references/subaccounts.md`
 
@@ -284,6 +314,7 @@ behaviour — whether fetching live data or explaining how a VALR feature works:
 - Portfolio overview (balances across all accounts)
 - Cross-subaccount transaction history
 - Enable margin or futures on a subaccount
+- Create or update customer subaccounts with KYC for enabled partners
 
 ### VALR Pay — `{baseDir}/references/pay.md`
 
@@ -291,6 +322,7 @@ behaviour — whether fetching live data or explaining how a VALR feature works:
 - Send a payment, payment limits
 - Payment history (sent and received)
 - Payment status lookup by identifier or transaction ID
+- Full and partial reversals of received payments
 - VALR Pay on margin/futures subaccounts
 
 ### Crypto Wallet — `{baseDir}/references/crypto-wallet.md`
@@ -300,6 +332,30 @@ behaviour — whether fetching live data or explaining how a VALR feature works:
 - Create a withdrawal, withdrawal status, withdrawal history
 - Whitelisted addresses / address book
 - Crypto service providers (withdrawal beneficiary info)
+
+### Fiat Wallet — `{baseDir}/references/fiat-wallet.md`
+
+- Link and manage bank accounts, get deposit and auto-buy references
+- Create and track fiat withdrawals
+- Onboard or inspect USD/EUR virtual accounts and deposits
+
+### Earn — `{baseDir}/references/earn.md`
+
+- Staking and DeFi Lending: rates, balances, lock/unlock, rewards and history
+- Variable Earn: rates, loan offers, unlock requests and interest credits
+
+### Bundles — `{baseDir}/references/bundles.md`
+
+- List available bundles, buy or sell on the primary market, and view transactions
+
+### WebSocket — `{baseDir}/references/websocket.md`
+
+- Stream public trade data and authenticated account events
+- Place, modify, batch or cancel orders on the account connection
+
+### Webhooks — `{baseDir}/references/webhooks.md`
+
+- Discover supported events, manage subscriptions and inspect delivery attempts
 
 ## Common Pitfalls
 
@@ -319,10 +375,11 @@ behaviour — whether fetching live data or explaining how a VALR feature works:
   follow the `{BASE}USDTPERP` convention (e.g. `BTCUSDTPERP`, `ETHUSDTPERP`).
   **Simple Perps (`{baseDir}/references/perps.md`) is the opposite** — main
   account only, never a subaccount.
-- **Simple Perps is main-account only** — never pass `--subaccount-id` to any
-  `/v1/perps/*` endpoint; it silently returns `[]`. If
-  `GET /v1/account/api-keys/current` shows `isSubAccount: true`, say plainly
-  that Simple Perps needs a main-account key.
+- **Direct Simple Perps is main-account only** — don't use `--subaccount-id`
+  for direct Simple Perps endpoints. If `GET /v1/account/api-keys/current`
+  shows `isSubAccount: true`, say that direct Simple Perps needs a main-account
+  key. Partner endpoints under `/v1/perps/brokerage/*` have separate account
+  rules in `brokerage.md`.
 - **Simple Perps symbols collide with spot** — default a bare symbol +
   amount to a spot order, and mention Simple Perps only once the spot order
   succeeds. Route to Simple Perps only on leverage, position, or explicit
@@ -335,8 +392,7 @@ behaviour — whether fetching live data or explaining how a VALR feature works:
   the user that the operation requires a main account key.
 - **An empty array is a valid result.** If the endpoint documents a default
   time window, widen it with `startTime` first, then report what you find.
-  Do not retry with raw `curl` or call hosts of your own; every request goes
-  through `valr_request.py`.
+  Use the REST or WebSocket helper rather than trying a different host.
 - **All requests must use `Content-Type: application/json`** — the script sets
   this automatically. Raw HTTP clients that omit this header will receive 403.
 - **202 Accepted means async** — order placement endpoints often return 202,

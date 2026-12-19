@@ -105,9 +105,21 @@ The `id` is the system-assigned order UUID. Store this for status lookups and ca
 - Maximum 50 characters
 - Must be unique across all currently open orders on the account
 
+### Post-only repricing
+
+For a maker-only limit order that should reprice instead of cancelling when
+it would immediately match, use the documented `POST /v1/orders/limit` variant
+with `postOnlyReprice: true` and `timeInForce: "GTC"`. Optional
+`postOnlyRepriceTicks` specifies the distance from the opposite side of the
+book (default 1, maximum 50). Use the normally required limit-order fields
+and check the actual resting price and order status after the asynchronous
+response. A regular limit with `postOnly: true` alone cancels if it crosses.
+
 ## Place a Market Order
 
 `POST /v2/orders/market` — executes immediately at the best available price.
+The asynchronous `POST /v1/orders/market` is also documented; after a `202`,
+query the order status.
 Market orders are always `IOC` (Immediate or Cancel): they fill as much as
 possible and any unfilled remainder is cancelled. Returns `201 Created`.
 
@@ -163,6 +175,9 @@ immediately against existing orders on the book. For your current rate, see
 `POST /v2/orders/stop/limit` — places a conditional limit order that sits
 inactive until the market price reaches `stopPrice`, at which point a limit
 order at `price` is placed. Returns `201 Created`.
+The asynchronous `POST /v1/orders/stop/limit` variant returns `202 Accepted`.
+For new conditional workflows, see [Conditional Orders](conditionals.md);
+VALR plans to deprecate the standalone stop-limit routes.
 
 Two order types share this endpoint, distinguished by the `type` field:
 
@@ -351,9 +366,9 @@ and receive amount before placing, use the quote endpoint in
 
 ### Checking simple order status
 
-Use `GET /v1/simple/order/{orderId}` — **not** the standard order status
-endpoints (`/v1/orders/{pair}/orderid/{id}`). The simple status endpoint returns
-a richer response tailored to the pay-in/pay-out framing:
+Use `GET /v1/simple/{currencyPair}/order/{orderId}` with the pair used during
+placement. The Simple Buy/Sell status endpoint returns the amounts paid and
+received:
 
 ```json
 {
@@ -381,7 +396,7 @@ a richer response tailored to the pay-in/pay-out framing:
 
 > The standard order status endpoint (`GET /v1/orders/{pair}/orderid/{id}`) also
 > recognises simple orders (returning `orderType: "simple"`) but provides less
-> detail. Prefer `/v1/simple/order/{id}` for simple orders.
+> detail. Prefer the Simple Buy/Sell status endpoint above.
 
 Simple orders never appear in `GET /v1/orders/open` — they are FOK and have no
 resting state.
