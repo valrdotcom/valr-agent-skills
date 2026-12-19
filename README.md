@@ -4,7 +4,8 @@ An [Agent Skill](https://agentskills.io) that lets AI agents interact with the [
 
 ## Requirements
 
-- Python 3.8+ (standard library only, no packages to install)
+- Python 3.8+ and `curl` for REST requests
+- Optional: `python3 -m pip install 'websocket-client>=1.8,<2'` for WebSocket sessions
 - A VALR account for authenticated operations — [sign up at valr.com](https://valr.com)
 
 ## API keys
@@ -64,6 +65,7 @@ The skill covers the following areas of the VALR API:
 - Get current market summaries, order book depth, and bid/ask spreads
 - Retrieve historical OHLCV candle data and mark price data for futures
 - Look up supported order types per pair
+- Check API health, server time, and configured slippage limits
 
 #### Trading
 - Place limit, market, stop-limit, and simple buy/sell orders
@@ -71,6 +73,7 @@ The skill covers the following areas of the VALR API:
 - Cancel orders (single, per-pair, or all)
 - Submit batch operations — up to 20 order placements, cancellations, and modifications in a single request
 - Check order status and list open orders
+- Place and manage TWAP orders and conditional take-profit/stop-loss orders
 
 #### Perpetual Futures
 - View available futures pairs, funding rates, and open interest
@@ -79,10 +82,17 @@ The skill covers the following areas of the VALR API:
 - Inspect position lifecycle history
 - View funding payment history (paid/received)
 
+#### Simple Perps and Brokerage
+- Trade and manage direct Simple Perps positions, margin, and TP/SL on the primary account
+- View Simple Perps markets, fills and funding history
+- Quote and place spot brokerage instructions
+- Register partner subaccounts for Perps Brokerage, trade for customers, and reconcile fees
+
 #### Margin
 - Check margin and futures account status
 - View live margin metrics (collateral, available margin, PnL)
 - Enable margin or futures trading on subaccounts
+- Manage collateral preferences and inspect borrowing interest history
 
 #### Trade & Order History
 - View executed trade fills (all pairs or per-pair)
@@ -97,12 +107,14 @@ The skill covers the following areas of the VALR API:
 - Check balances across all currencies
 - View API key permissions and scope
 - Full account transaction ledger with filtering by currency and transaction type
+- Accept xStock trading terms when explicitly authorised
 
 #### Subaccounts
 - Create, rename, list, and delete subaccounts
 - Transfer funds between accounts
 - View balances across all accounts in one call
 - Cross-subaccount transaction history
+- Create or update customer subaccounts with KYC for enabled partners
 
 #### Crypto Wallet
 - Get deposit addresses (with network selection)
@@ -112,15 +124,32 @@ The skill covers the following areas of the VALR API:
 - View and look up whitelisted withdrawal addresses
 - Check withdrawal status
 
+#### Fiat Wallet
+- Manage linked bank accounts and deposit or auto-buy references
+- Create and track fiat withdrawals
+- Onboard USD/EUR virtual accounts and inspect transactions
+
 #### VALR Pay
 - Look up your PayID
 - Send instant payments to other VALR users
 - Check payment limits, history, and status
+- Fully or partially reverse received payments
+
+#### Earn and Bundles
+- Manage staking, DeFi Lending, and variable-rate loan offers
+- View rates, reward credits, interest and history
+- List, buy and sell bundles and look up bundle transactions
+
+#### WebSockets and Webhooks
+- Stream public market data and private account events
+- Send supported order requests over the account WebSocket
+- Manage webhook subscriptions and inspect delivery attempts
 
 #### Authentication
 - Automatic HMAC-SHA512 request signing — agents don't need to understand the signing scheme
 - Subaccount scoping via a simple `--subaccount-id` flag
 - Graceful fallback for public endpoints when no credentials are set
+- Partner one-time token exchange
 
 ## API reference
 

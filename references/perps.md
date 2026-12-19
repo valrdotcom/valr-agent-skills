@@ -10,6 +10,10 @@ conflate the two.
 
 ## Contents
 
+For a partner placing orders on behalf of a registered customer subaccount,
+see [Perps Brokerage](brokerage.md#perps-brokerage-partner-subaccounts).
+The account rules below concern direct Simple Perps.
+
 | What you need | Section | Key endpoint |
 |---|---|---|
 | Whether this account can trade Simple Perps | Account Requirements | `GET /v1/account/api-keys/current` |
@@ -178,6 +182,9 @@ confirm.
 
 Trading requires one-time acceptance of the Simple Perps terms. Until
 accepted, every write endpoint fails with `-14`. See Terms Acceptance below.
+
+VALR's Perps documentation lists a one-time USD 1 activation fee, deducted
+on the account's first filled Simple Perps trade.
 
 ### Venue can be read-only — `GET /v1/perps/status`
 
@@ -638,8 +645,8 @@ python3 {baseDir}/scripts/valr_request.py POST /v1/perps/orders/simple \
 | `payCurrencySymbol` | string | No | Currency to fund the margin from. Defaults to `USDC`; other currencies are converted — see below |
 
 **Funding margin from a non-USDC currency:** setting `payCurrencySymbol` to
-anything other than `USDC` converts the requested `amount` to USDC before it
-is applied as margin. The conversion uses VALR's Simple Sell mechanism and is
+anything other than `USDC` selects the funding asset. Enter `amount` in USDC
+in either case. The conversion uses VALR's Simple Sell mechanism and is
 charged that pair's `simplePercentage` fee (see
 `{baseDir}/references/fees.md`), so less than the requested `amount` reaches
 the position as margin. Both legs appear in

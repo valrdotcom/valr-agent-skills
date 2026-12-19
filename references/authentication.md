@@ -9,8 +9,9 @@
 
 ## Overview
 
-Public endpoints (under `/v1/public/*`) require no authentication. All other
-endpoints require HMAC-SHA512 signed requests using an API key and secret.
+Public endpoints, including `/v1/public/*` and `/v2/healthz`, require no
+authentication. Private REST endpoints require HMAC-SHA512 signed requests
+using an API key and secret.
 
 Use `{baseDir}/scripts/valr_request.py` — it handles signing automatically when
 `VALR_API_KEY` and `VALR_API_SECRET` are set.
@@ -28,6 +29,19 @@ API keys are scoped to specific permissions. Request only the permissions needed
 | Link Bank Account | Link bank accounts for fiat deposits/withdrawals |
 
 Generate API keys in your VALR account settings. 2FA must be enabled first.
+
+## Partner One-Time Token Exchange
+
+`POST /v1/partner/exchange` exchanges a user-authorised, single-use `VALROT` token
+for VALR API credentials. A partner signs the request with an existing **View**
+key and sends the token in `ottToken`. The returned key and secret inherit the
+permissions and IP restrictions selected when the user authorised the token.
+An unused token expires; a successful exchange consumes it.
+
+Use this only in the authorised partner application. Read the JSON body
+through `--body-stdin` from the application's secure input and send the
+response directly to its secret storage. The token and returned credentials
+must never enter conversation transcripts or logs.
 
 ## Request Signing
 

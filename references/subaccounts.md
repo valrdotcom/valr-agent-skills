@@ -178,6 +178,29 @@ Empty body. `202 Accepted`.
 
 ---
 
+## Customer Subaccounts With KYC
+
+This partner feature needs VALR enablement and a primary API key with
+**Trade** permission. Use it only for a customer account the partner is
+authorised to administer.
+
+- Create: `POST /v1/account/subaccount?isProprietarySubAccount=false`.
+- Update or convert an existing proprietary subaccount:
+  `PUT /v1/account/subaccount?isProprietarySubAccount=false`. Include the
+  subaccount's `id` in the body. Don't use impersonation for either operation.
+- To explicitly choose the label-only proprietary form, use
+  `isProprietarySubAccount=true`.
+
+The customer body requires `label`, `firstName`, `lastName`, `dateOfBirth`,
+`residentialCountry`, `identityIssuingCountry`, `identityType`, `identityNumber`,
+`cellNumber`, `purpose`, `employmentStatus`, and `sourceOfFunds`. See
+[VALR API docs](https://docs.valr.com/) under **Account → Subaccounts** for the
+accepted enum values and conditional fields, including identity expiry and email.
+Dates use `YYYY-MM-DD`, countries use ISO alpha-2 or alpha-3, and phone numbers
+use international E.164 format. Labels, identity numbers and phone numbers
+must be unique per subaccount. Supply verified data through `--body-stdin`
+from an authorised secure source.
+
 ## Delete Subaccount
 
 Deletes a subaccount. Requirements:
